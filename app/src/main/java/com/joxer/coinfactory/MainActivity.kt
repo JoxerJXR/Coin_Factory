@@ -171,7 +171,7 @@ private class FactoryView(a:Activity):View(a) {
             else if(overlay=="upgrades"){val i=((y-190)/70).toInt();if(i in 0..4&&gems>=5+upgrades[i]*5){gems-=5+upgrades[i]*5;upgrades[i]++;if(i==1)auto++;if(i==4)spawn()}}
             invalidate();return true
         }
-        if(y>heightU-165&&y<heightU-90){when{ x<135&&cash>=padPrice->{cash-=padPrice;padCount++;padPrice*=1.32;buildPads()};x<260&&cash>=coinPrice->{cash-=coinPrice;spawn();coinPrice*=1.24};else->merge()}}
+        if(y>heightU-165&&y<heightU-90){when{ x<135&&cash>=padPrice->{cash-=padPrice;padCount++;padPrice*=1.35;buildPads()};x<260&&cash>=coinPrice->{cash-=coinPrice;spawn();coinPrice*=1.25};else->merge()}}
         else if(y>heightU-90){overlay=if(x<200)"upgrades" else "shop"}
         else if(x in 145f..255f&&y in 185f..240f)spawn()
         invalidate();return true
@@ -192,7 +192,7 @@ private class FactoryView(a:Activity):View(a) {
         }
         if(first<0 || second<0)return
         cash-=mergePrice
-        mergePrice*=1.15
+        mergePrice*=1.20
         val a=coins[first]
         val b=coins.removeAt(second)
         a.x=(a.x+b.x)/2f
