@@ -149,6 +149,27 @@ private class FactoryView(a:Activity):View(a) {
         else if(x in 145f..255f&&y in 185f..240f)spawn()
         invalidate();return true
     }
-    private fun merge(){\n        if(coins.size<2)return\n        val first=coins.indices.firstOrNull{ i->coins.indices.any{j->j>i&&coins[j].tier==coins[i].tier} } ?: return\n        val a=coins[first];val second=(first+1 until coins.size).firstOrNull{coins[it].tier==a.tier} ?: return\n        val b=coins.removeAt(second);a.x=(a.x+b.x)/2;a.y=(a.y+b.y)/2\n        a.tier=(a.tier+1).coerceAtMost(5);a.vy=-4f\n    }
+    private fun merge(){
+        if (coins.size < 2) return
+        var first = -1
+        var second = -1
+        for (i in coins.indices) {
+            for (j in i + 1 until coins.size) {
+                if (coins[i].tier == coins[j].tier) {
+                    first = i
+                    second = j
+                    break
+                }
+            }
+            if (first >= 0) break
+        }
+        if (first < 0 || second < 0) return
+        val a = coins[first]
+        val b = coins.removeAt(second)
+        a.x = (a.x + b.x) / 2f
+        a.y = (a.y + b.y) / 2f
+        a.tier = (a.tier + 1).coerceAtMost(5)
+        a.vy = -4f
+    }
     private fun fmt(v:Double)=if(v>=1000)String.format("%.1fk",v/1000) else String.format("%.0f",v)
 }
