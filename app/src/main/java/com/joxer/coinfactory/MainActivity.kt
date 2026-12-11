@@ -69,22 +69,56 @@ private class FactoryView(a:Activity):View(a) {
     }
     private fun hit(c:Coin){if(c.wait==0){earn(c);c.wait=13}}
     override fun onDraw(c:Canvas){
-        sx=width/400f;heightU=height/sx;c.save();c.scale(sx,sx);c.drawColor(Color.rgb(9,14,32))
-        label(c,"COIN FACTORY",18f,34f,20f,blue,true);label(c,"LEVEL $level",18f,67f,15f,gold,true)
-        box(c,18f,78f,364f,9f,Color.DKGRAY);box(c,18f,78f,364f*(progress/goal()).toFloat().coerceIn(0f,1f),9f,blue)
-        label(c,"$"+fmt(cash),18f,117f,23f,gold,true);label(c,"◆ $gems",292f,117f,18f,blue,true);label(c,"Цель: $"+fmt(goal()),18f,140f,11f,Color.LTGRAY)
-        box(c,28f,164f,344f,414f,Color.rgb(18,30,58))
-        paint.color=Color.rgb(54,111,150);paint.style=Paint.Style.STROKE;paint.strokeWidth=5f
-        val path=Path().apply{moveTo(58f,190f);lineTo(58f,410f);lineTo(150f,530f);lineTo(250f,530f);lineTo(342f,410f);lineTo(342f,190f)};c.drawPath(path,paint);paint.style=Paint.Style.FILL
-        pads.forEach{paint.color=blue;paint.strokeWidth=7f;paint.strokeCap=Paint.Cap.ROUND;c.drawLine(it.x1,it.y1,it.x2,it.y2,paint)}
-        label(c,"ПОДАЧА",176f,220f,9f,gold)
-        coins.forEach{q->paint.color=arrayOf(gold,Color.LTGRAY,Color.rgb(255,125,75),Color.MAGENTA,Color.GREEN)[(q.tier-1).coerceIn(0,4)];c.drawCircle(q.x,q.y,10f+q.tier,paint);label(c,q.tier.toString(),q.x-3,q.y+4,9f,Color.BLACK,true)}
-        label(c,"Платформы: $padCount",40f,566f,10f,Color.LTGRAY)
-        val by=heightU-154
-        button(c,18f,by,"ADD PAD","$"+fmt(padPrice),Color.rgb(31,112,137));button(c,144f,by,"ADD COIN","$"+fmt(coinPrice),Color.rgb(145,91,30));button(c,270f,by,"MERGE","Объединить",Color.rgb(105,65,151))
-        button(c,18f,heightU-82,"UPGRADES","Дерево улучшений",Color.rgb(29,61,93));button(c,208f,heightU-82,"SHOP","◆ Кристаллы",Color.rgb(77,53,105))
+        sx=width/400f;heightU=height/sx
+        c.save();c.scale(sx,sx)
+        val bg=Paint(3)
+        bg.shader=LinearGradient(0f,0f,400f,heightU,Color.rgb(5,9,25),Color.rgb(22,18,53),Shader.TileMode.CLAMP)
+        c.drawRect(0f,0f,400f,heightU,bg);bg.shader=null
+        // Мягкие световые пятна и звёздная пыль
+        for(i in 0 until 34){val x=((i*73)%397).toFloat();val y=((i*137)%max(1,heightU.toInt())).toFloat();bg.color=Color.argb(if(i%3==0)95 else 42,95,160,235);c.drawCircle(x,y,if(i%5==0)1.8f else 1f,bg)}
+        label(c,"COIN",22f,39f,25f,Color.WHITE,true);label(c,"FACTORY",105f,39f,25f,blue,true)
+        label(c,"LEVEL $level",22f,70f,14f,gold,true)
+        box(c,20f,82f,360f,10f,Color.rgb(35,43,76))
+        val prog=Paint(3);prog.shader=LinearGradient(20f,0f,380f,0f,blue,Color.rgb(154,93,255),Shader.TileMode.CLAMP)
+        c.drawRoundRect(RectF(20f,82f,20f+360f*(progress/goal()).toFloat().coerceIn(0f,1f),92f),8f,8f,prog);prog.shader=null
+        box(c,20f,105f,220f,48f,Color.rgb(22,32,63));label(c,"БАЛАНС",32f,122f,9f,Color.LTGRAY,true);label(c,"$"+fmt(cash),32f,143f,20f,gold,true)
+        box(c,250f,105f,130f,48f,Color.rgb(22,32,63));label(c,"КРИСТАЛЛЫ",263f,122f,9f,Color.LTGRAY,true);label(c,"◆ $gems",263f,143f,18f,blue,true)
+        label(c,"Цель уровня: $"+fmt(goal()),22f,171f,10f,Color.rgb(177,193,224))
+        // Игровая арена с глубиной и неоновой рамкой
+        val arena=Paint(3);arena.shader=LinearGradient(0f,180f,0f,550f,Color.rgb(17,30,62),Color.rgb(9,15,37),Shader.TileMode.CLAMP)
+        c.drawRoundRect(RectF(18f,184f,382f,570f),22f,22f,arena);arena.shader=null
+        arena.style=Paint.Style.STROKE;arena.strokeWidth=2f;arena.color=Color.argb(150,53,177,220);c.drawRoundRect(RectF(18f,184f,382f,570f),22f,22f,arena);arena.style=Paint.Style.FILL
+        // Тонкая сетка арены
+        arena.color=Color.argb(24,100,190,255);arena.strokeWidth=1f
+        for(gx in 42..358 step 24)c.drawLine(gx.toFloat(),195f,gx.toFloat(),558f,arena)
+        for(gy in 210..550 step 24)c.drawLine(28f,gy.toFloat(),372f,gy.toFloat(),arena)
+        val wall=Paint(3);wall.style=Paint.Style.STROKE;wall.strokeWidth=7f;wall.strokeCap=Paint.Cap.ROUND
+        wall.shader=LinearGradient(55f,190f,345f,530f,Color.rgb(63,225,245),Color.rgb(118,81,255),Shader.TileMode.CLAMP)
+        val path=Path().apply{moveTo(58f,198f);lineTo(58f,410f);lineTo(150f,530f);lineTo(250f,530f);lineTo(342f,410f);lineTo(342f,198f)}
+        c.drawPath(path,wall);wall.shader=null;wall.style=Paint.Style.FILL
+        pads.forEach{d->wall.color=Color.rgb(61,220,239);wall.strokeWidth=8f;c.drawLine(d.x1,d.y1,d.x2,d.y2,wall)}
+        label(c,"COIN ZONE",151f,215f,9f,Color.argb(170,170,196,240),true)
+        coins.forEach{q->
+            val colors=intArrayOf(Color.rgb(255,205,74),Color.rgb(204,222,239),Color.rgb(255,126,83),Color.rgb(193,113,255),Color.rgb(111,245,174))
+            val col=colors[(q.tier-1).coerceIn(0,4)]
+            val r=10f+q.tier*1.1f
+            val glow=Paint(3);glow.color=Color.argb(65,Color.red(col),Color.green(col),Color.blue(col));c.drawCircle(q.x,q.y,r+7f,glow)
+            val coinPaint=Paint(3);coinPaint.shader=RadialGradient(q.x-r*.3f,q.y-r*.4f,r*1.8f,intArrayOf(Color.WHITE,col,Color.rgb(105,75,35)),null,Shader.TileMode.CLAMP)
+            c.drawCircle(q.x,q.y,r,coinPaint);coinPaint.shader=null
+            coinPaint.style=Paint.Style.STROKE;coinPaint.strokeWidth=2f;coinPaint.color=Color.argb(220,255,255,255);c.drawCircle(q.x,q.y,r-2f,coinPaint);coinPaint.style=Paint.Style.FILL
+            label(c,q.tier.toString(),q.x-3.5f,q.y+4f,10f,Color.rgb(35,28,20),true)
+        }
+        label(c,"Платформы: $padCount",28f,557f,10f,Color.LTGRAY)
+        val by=heightU-158
+        button(c,18f,by,"ПЛАТФОРМА","$"+fmt(padPrice),Color.rgb(24,111,143))
+        button(c,144f,by,"МОНЕТА","$"+fmt(coinPrice),Color.rgb(145,91,30))
+        button(c,270f,by,"СЛИЯНИЕ","Одинаковые",Color.rgb(105,65,151))
+        button(c,18f,heightU-82,"УЛУЧШЕНИЯ","Дерево навыков",Color.rgb(29,61,93))
+        button(c,208f,heightU-82,"МАГАЗИН","◆ Кристаллы",Color.rgb(77,53,105))
         if(overlay=="upgrades")drawUpgrade(c);if(overlay=="shop")drawShop(c)
-        c.restore();physics();if(System.currentTimeMillis()-lastSave>5000){save();lastSave=System.currentTimeMillis()};postInvalidateDelayed(16)
+        c.restore();physics()
+        if(System.currentTimeMillis()-lastSave>5000){save();lastSave=System.currentTimeMillis()}
+        postInvalidateDelayed(16)
     }
     private fun label(c:Canvas,s:String,x:Float,y:Float,size:Float,color:Int,bold:Boolean=false){paint.color=color;paint.textSize=size;paint.typeface=if(bold)Typeface.DEFAULT_BOLD else Typeface.DEFAULT;c.drawText(s,x,y,paint)}
     private fun box(c:Canvas,x:Float,y:Float,w:Float,h:Float,color:Int){paint.color=color;c.drawRoundRect(RectF(x,y,x+w,y+h),10f,10f,paint)}
@@ -115,6 +149,6 @@ private class FactoryView(a:Activity):View(a) {
         else if(x in 145f..255f&&y in 185f..240f)spawn()
         invalidate();return true
     }
-    private fun merge(){if(coins.size<2)return;val a=coins[0];val i=coins.indexOfFirst{it!==a&&it.tier==a.tier};if(i>=0){val b=coins.removeAt(i);a.x=(a.x+b.x)/2;a.y=(a.y+b.y)/2};a.tier=(a.tier+1).coerceAtMost(5);a.vy=-4f}
+    private fun merge(){\n        if(coins.size<2)return\n        val first=coins.indices.firstOrNull{ i->coins.indices.any{j->j>i&&coins[j].tier==coins[i].tier} } ?: return\n        val a=coins[first];val second=(first+1 until coins.size).firstOrNull{coins[it].tier==a.tier} ?: return\n        val b=coins.removeAt(second);a.x=(a.x+b.x)/2;a.y=(a.y+b.y)/2\n        a.tier=(a.tier+1).coerceAtMost(5);a.vy=-4f\n    }
     private fun fmt(v:Double)=if(v>=1000)String.format("%.1fk",v/1000) else String.format("%.0f",v)
 }
