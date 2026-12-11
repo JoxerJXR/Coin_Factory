@@ -45,7 +45,7 @@ private class FactoryView(a:Activity):View(a) {
     fun offline() {
         val now=System.currentTimeMillis(); val then=pref.getLong("time",now)
         val sec=((now-then)/1000).coerceIn(0,28800)
-        if(sec>10 && auto>0) cash+=sec*auto*(1+upgrades[1]*.5)*.18
+        if(sec>10 && auto>0) cash+=sec*auto*(1+upgrades[1]*.5)*.04
         invalidate()
     }
     fun save() {
@@ -55,9 +55,21 @@ private class FactoryView(a:Activity):View(a) {
         e.apply()
     }
     private fun buildPads(){ pads.clear(); pads.add(Pad(58f,400f,150f,520f)); pads.add(Pad(342f,400f,250f,520f)); pads.add(Pad(150f,520f,250f,520f)); repeat(padCount){i->val x=if(i%2==0)95f else 305f;val y=470f-(i/2%4)*48f;pads.add(Pad(x,y,if(i%2==0)x+65 else x-65,y+20))} }
-    private fun spawn(t:Int=1){if(coins.size<40)coins.add(Coin(185f+Math.random().toFloat()*30,245f,(Math.random().toFloat()-.5f)*2,0f,t))}
-    private fun goal()=90.0+level*65
-    private fun earn(c:Coin){val v=c.tier*c.tier*(1+upgrades[0]*.35+upgrades[2]*.5)*(1+upgrades[3]*.25);cash+=v;progress+=v;if(progress>=goal()){level++;progress=0.0;gems+=3+level/3;repeat(upgrades[4]){spawn()}}}
+    private fun spawn(t:Int=1){
+        if(coins.size>=40)return
+        var x=200f
+        var y=225f
+        repeat(24){
+            val candidateX=78f+Math.random().toFloat()*244f
+            val candidateY=205f+Math.random().toFloat()*42f
+            if(coins.none{q->val dx=q.x-candidateX;val dy=q.y-candidateY;dx*dx+dy*dy<800f}){
+                x=candidateX;y=candidateY;return@repeat
+            }
+        }
+        coins.add(Coin(x,y,(Math.random().toFloat()-.5f)*1.2f,0f,t))
+    }
+    private fun goal()=120.0+level*75
+    private fun earn(c:Coin){val v=c.tier*c.tier*(1+upgrades[0]*.35+upgrades[2]*.5)*(1+upgrades[3]*.25);cash+=v*.18;progress+=v*.12;if(progress>=goal()){level++;progress=0.0;gems+=3+level/3;repeat(upgrades[4]){spawn()}}}
     private fun physics(){
         coins.forEach{c->c.wait=(c.wait-1).coerceAtLeast(0);c.vy+=.19f;c.x+=c.vx;c.y+=c.vy
             if(c.x<55){c.x=55f;c.vx=abs(c.vx)*.8f;hit(c)};if(c.x>345){c.x=345f;c.vx=-abs(c.vx)*.8f;hit(c)}
@@ -65,9 +77,16 @@ private class FactoryView(a:Activity):View(a) {
             pads.forEach{d->if(c.x in (min(d.x1,d.x2)-8)..(max(d.x1,d.x2)+8) && c.y in (min(d.y1,d.y2)-8)..(max(d.y1,d.y2)+8) && c.vy>0){c.y=min(d.y1,d.y2)-8;c.vy=-abs(c.vy)*.82f-.4f;hit(c)}}
             if(c.y<190){c.y=190f;c.vy=abs(c.vy)*.7f};c.vx=c.vx.coerceIn(-4f,4f)
         }
-        for(i in coins.indices)for(j in i+1 until coins.size){val a=coins[i];val b=coins[j];val dx=b.x-a.x;val dy=b.y-a.y;val d2=dx*dx+dy*dy;if(d2 in 1f..420f){val d=sqrt(d2);val push=(20-d)*.07f;a.vx-=dx/d*push;b.vx+=dx/d*push;a.vy-=dy/d*push;b.vy+=dy/d*push}}
+        for(i in coins.indices)for(j in i+1 until coins.size){val a=coins[i];val b=coins[j];val dx=b.x-a.x;val dy=b.y-a.y;val d2=dx*dx+dy*dy;if(d2 in 1f..420f){val d=sqrt(d2);val overlap=24f-d
+                if(overlap>0f){
+                    val push=overlap*.18f
+                    a.x-=dx/d*push;b.x+=dx/d*push
+                    a.y-=dy/d*push;b.y+=dy/d*push
+                    a.vx-=dx/d*.12f;b.vx+=dx/d*.12f
+                    a.vy-=dy/d*.12f;b.vy+=dy/d*.12f
+                }}}
     }
-    private fun hit(c:Coin){if(c.wait==0){earn(c);c.wait=13}}
+    private fun hit(c:Coin){if(c.wait==0){earn(c);c.wait=24}}
     override fun onDraw(c:Canvas){
         sx=width/400f;heightU=height/sx
         c.save();c.scale(sx,sx)
