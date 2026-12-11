@@ -76,6 +76,7 @@ private class FactoryView(a:Activity):View(a) {
         }
         coins.add(Coin(x,y,(Math.random().toFloat()-.5f)*1.2f,0f,t))
     }
+    private fun upgradeCost(i:Int)=((250.0+i*100.0)*1.8.pow(upgrades[i])).coerceAtMost(1.0e12)
     private fun goal()=12000.0+level*8000
     private fun earn(c:Coin){val v=.6*2.5.pow((c.tier-1).coerceAtLeast(0))*(1+upgrades[0]*.12+upgrades[2]*.18)*(1+upgrades[3]*.12);cash+=v;progress+=max(1.0,v*.25);if(progress>=goal()){level++;progress=0.0;gems+=3+level/3;repeat(upgrades[4]){spawn()}}}
     private fun coinRadius(c:Coin)=10f+c.tier*1.1f
@@ -176,7 +177,17 @@ private class FactoryView(a:Activity):View(a) {
                 collideSegment(c,250f,530f,345f,410f,.76f)
                 collideSegment(c,345f,410f,345f,190f,.78f)
                 collideSegment(c,55f,190f,345f,190f,.68f)
-                pads.forEach{p->collideSegment(c,p.x1,p.y1,p.x2,p.y2,.82f)}
+                pads.forEach{p->
+                    val beforeVy=c.vy
+                    val touched=collideSegment(c,p.x1,p.y1,p.x2,p.y2,.94f)
+                    // Купленные платформы активно отбрасывают монету вверх и в сторону,
+                    // чтобы она возвращалась в игровую зону и продолжала приносить доход.
+                    if(touched && beforeVy>0f){
+                        c.vy=min(c.vy,-4.8f)
+                        val slope=(p.x2-p.x1).compareTo(0f).toFloat()
+                        c.vx=(c.vx+slope*1.35f).coerceIn(-7f,7f)
+                    }
+                }
                 c.vx=c.vx.coerceIn(-9f,9f)
                 c.vy=c.vy.coerceIn(-10f,10f)
             }
@@ -247,7 +258,7 @@ private class FactoryView(a:Activity):View(a) {
         drawOverlay(c,"УЛУЧШЕНИЯ")
         val n=arrayOf("Монетная удача","Автоподача","Сильный отскок","Доход с удара","Kickstart")
         val d=arrayOf("+35% доход/ур.","+1 монета в минуту","+50% базовый доход","+25% награда","+1 монета на старте этапа")
-        n.indices.forEach{i->val y=190f+i*70;box(c,40f,y,320f,58f,if(upgrades[i]>0)Color.rgb(36,92,83) else Color.rgb(37,51,82));label(c,n[i]+" Lv."+upgrades[i],52f,y+23,13f,Color.WHITE,true);label(c,d[i],52f,y+42,10f,Color.LTGRAY);label(c,"◆ "+(5+upgrades[i]*5),290f,y+33,11f,gold,true)}
+        n.indices.forEach{i->val y=190f+i*70;box(c,40f,y,320f,58f,if(upgrades[i]>0)Color.rgb(36,92,83) else Color.rgb(37,51,82));label(c,n[i]+" Lv."+upgrades[i],52f,y+23,13f,Color.WHITE,true);label(c,d[i],52f,y+42,10f,Color.LTGRAY);label(c,"$"+fmt(upgradeCost(i)),290f,y+33,11f,gold,true)}
         label(c,"Улучшения сохраняются между этапами",44f,heightU-145,10f,Color.LTGRAY)
     }
     private fun drawShop(c:Canvas){
@@ -260,7 +271,7 @@ private class FactoryView(a:Activity):View(a) {
         val x=e.x/sx;val y=e.y/sx
         if(overlay.isNotEmpty()){
             if(x>320&&y<190)overlay=""
-            else if(overlay=="upgrades"){val i=((y-190)/70).toInt();if(i in 0..4&&gems>=5+upgrades[i]*5){gems-=5+upgrades[i]*5;upgrades[i]++;if(i==1)auto++;if(i==4)spawn()}}
+            else if(overlay=="upgrades"){val i=((y-190)/70).toInt();if(i in 0..4&&cash>=upgradeCost(i)){cash-=upgradeCost(i);upgrades[i]++;if(i==1)auto++;if(i==4)spawn()}}
             invalidate();return true
         }
         if(y>heightU-165&&y<heightU-90){when{ x<135&&cash>=padPrice->{cash-=padPrice;padCount++;padPrice*=1.35;buildPads()};x<260&&cash>=coinPrice->{cash-=coinPrice;spawn();coinPrice*=1.25};else->merge()}}
