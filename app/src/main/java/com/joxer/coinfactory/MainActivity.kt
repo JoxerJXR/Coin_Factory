@@ -78,21 +78,113 @@ private class FactoryView(a:Activity):View(a) {
     }
     private fun goal()=12000.0+level*8000
     private fun earn(c:Coin){val v=.6*2.5.pow((c.tier-1).coerceAtLeast(0))*(1+upgrades[0]*.12+upgrades[2]*.18)*(1+upgrades[3]*.12);cash+=v;progress+=max(1.0,v*.25);if(progress>=goal()){level++;progress=0.0;gems+=3+level/3;repeat(upgrades[4]){spawn()}}}
-    private fun physics(){
-        coins.forEach{c->c.wait=(c.wait-1).coerceAtLeast(0);c.vy+=.19f;c.x+=c.vx;c.y+=c.vy
-            if(c.x<55){c.x=55f;c.vx=abs(c.vx)*.8f;hit(c)};if(c.x>345){c.x=345f;c.vx=-abs(c.vx)*.8f;hit(c)}
-            if(c.y>550){c.y=550f;c.vy=-abs(c.vy)*.78f;hit(c)}
-            pads.forEach{d->if(c.x in (min(d.x1,d.x2)-8)..(max(d.x1,d.x2)+8) && c.y in (min(d.y1,d.y2)-8)..(max(d.y1,d.y2)+8) && c.vy>0){c.y=min(d.y1,d.y2)-8;c.vy=-abs(c.vy)*.82f-.4f;hit(c)}}
-            if(c.y<190){c.y=190f;c.vy=abs(c.vy)*.7f};c.vx=c.vx.coerceIn(-4f,4f)
+    private fun coinRadius(c:Coin)=10f+c.tier*1.1f
+
+    // Столкновение круглой монеты с отрезком: ближайшая точка, нормаль,
+    // коррекция проникновения и отражение только при движении в поверхность.
+    private fun collideSegment(c:Coin,x1:Float,y1:Float,x2:Float,y2:Float,restitution:Float):Boolean{
+        val sx=x2-x1
+        val sy=y2-y1
+        val len2=sx*sx+sy*sy
+        if(len2<.001f)return false
+        val t=(((c.x-x1)*sx+(c.y-y1)*sy)/len2).coerceIn(0f,1f)
+        val px=x1+sx*t
+        val py=y1+sy*t
+        var nx=c.x-px
+        var ny=c.y-py
+        val r=coinRadius(c)
+        var d2=nx*nx+ny*ny
+        if(d2>=r*r)return false
+        var d=sqrt(d2)
+        if(d<.001f){
+            val inv=1f/sqrt(len2)
+            nx=-sy*inv
+            ny=sx*inv
+            if(c.vx*nx+c.vy*ny>0f){nx=-nx;ny=-ny}
+            d=0f
+        }else{
+            nx/=d
+            ny/=d
         }
-        for(i in coins.indices)for(j in i+1 until coins.size){val a=coins[i];val b=coins[j];val dx=b.x-a.x;val dy=b.y-a.y;val d2=dx*dx+dy*dy;if(d2 in 1f..420f){val d=sqrt(d2);val overlap=24f-d
-                if(overlap>0f){
-                    val push=overlap*.18f
-                    a.x-=dx/d*push;b.x+=dx/d*push
-                    a.y-=dy/d*push;b.y+=dy/d*push
-                    a.vx-=dx/d*.12f;b.vx+=dx/d*.12f
-                    a.vy-=dy/d*.12f;b.vy+=dy/d*.12f
-                }}}
+        val penetration=r-d
+        c.x+=nx*(penetration+.15f)
+        c.y+=ny*(penetration+.15f)
+        val vn=c.vx*nx+c.vy*ny
+        if(vn<0f){
+            c.vx-=(1f+restitution)*vn*nx
+            c.vy-=(1f+restitution)*vn*ny
+            // Небольшое трение вдоль поверхности, без прилипания монеты.
+            val tx=-ny
+            val ty=nx
+            val vt=c.vx*tx+c.vy*ty
+            c.vx-=vt*tx*.025f
+            c.vy-=vt*ty*.025f
+            if(abs(vn)>.75f)hit(c)
+        }
+        return true
+    }
+
+    private fun collideCoins(a:Coin,b:Coin){
+        var dx=b.x-a.x
+        var dy=b.y-a.y
+        val minDist=coinRadius(a)+coinRadius(b)
+        val d2=dx*dx+dy*dy
+        if(d2>=minDist*minDist)return
+        var d=sqrt(d2)
+        if(d<.001f){
+            dx=1f;dy=0f;d=1f
+        }
+        val nx=dx/d
+        val ny=dy/d
+        val overlap=minDist-d
+        val ma=coinRadius(a)*coinRadius(a)
+        val mb=coinRadius(b)*coinRadius(b)
+        val total=ma+mb
+        // Раздвигаем монеты пропорционально их массе, чтобы они не слипались.
+        val correction=max(0f,overlap-.05f)*.82f
+        a.x-=nx*correction*(mb/total)
+        a.y-=ny*correction*(mb/total)
+        b.x+=nx*correction*(ma/total)
+        b.y+=ny*correction*(ma/total)
+        val rvx=b.vx-a.vx
+        val rvy=b.vy-a.vy
+        val closing=rvx*nx+rvy*ny
+        if(closing<0f){
+            val impulse=-(1f+.72f)*closing/(1f/ma+1f/mb)
+            a.vx-=impulse*nx/ma
+            a.vy-=impulse*ny/ma
+            b.vx+=impulse*nx/mb
+            b.vy+=impulse*ny/mb
+            if(abs(closing)>1.1f){hit(a);hit(b)}
+        }
+    }
+
+    private fun physics(){
+        if(coins.isEmpty())return
+        // Два подшага уменьшают вероятность прохождения сквозь тонкие платформы.
+        repeat(2){
+            coins.forEach{c->
+                c.vy=(c.vy+.105f).coerceAtMost(9f)
+                c.x+=c.vx*.5f
+                c.y+=c.vy*.5f
+                c.vx*=.999f
+                c.vy*=.999f
+                // Внешний контур U-образной арены и верхняя граница.
+                collideSegment(c,55f,190f,55f,410f,.78f)
+                collideSegment(c,55f,410f,150f,530f,.76f)
+                collideSegment(c,150f,530f,250f,530f,.76f)
+                collideSegment(c,250f,530f,345f,410f,.76f)
+                collideSegment(c,345f,410f,345f,190f,.78f)
+                collideSegment(c,55f,190f,345f,190f,.68f)
+                pads.forEach{p->collideSegment(c,p.x1,p.y1,p.x2,p.y2,.82f)}
+                c.vx=c.vx.coerceIn(-9f,9f)
+                c.vy=c.vy.coerceIn(-10f,10f)
+            }
+            for(i in 0 until coins.size){
+                for(j in i+1 until coins.size)collideCoins(coins[i],coins[j])
+            }
+        }
+        coins.forEach{it.wait=(it.wait-1).coerceAtLeast(0)}
     }
     private fun hit(c:Coin){if(c.wait==0){earn(c);c.wait=24}}
     override fun onDraw(c:Canvas){
