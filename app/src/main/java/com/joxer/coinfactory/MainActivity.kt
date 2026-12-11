@@ -26,8 +26,9 @@ private class FactoryView(a:Activity):View(a) {
     private var level=pref.getInt("level",1)
     private var progress=pref.getFloat("progress",0f).toDouble()
     private var padCount=pref.getInt("pads",0)
-    private var padPrice=pref.getFloat("padPrice",15f).toDouble()
-    private var coinPrice=pref.getFloat("coinPrice",8f).toDouble()
+    private var padPrice=pref.getFloat("padPrice",1880f).toDouble()
+    private var coinPrice=pref.getFloat("coinPrice",295f).toDouble()
+    private var mergePrice=pref.getFloat("mergePrice",495f).toDouble()
     private var auto=pref.getInt("auto",0)
     private var upgrades=IntArray(5){pref.getInt("u$it",0)}
     private var overlay=""
@@ -37,6 +38,13 @@ private class FactoryView(a:Activity):View(a) {
     private val gold=Color.rgb(255,199,67)
     private val blue=Color.rgb(60,211,230)
     init {
+        // Перевод старых сохранений на новый баланс экономики.
+        if(pref.getInt("balanceVersion",0)<2){
+            padPrice=1880.0
+            coinPrice=295.0
+            mergePrice=495.0
+            pref.edit().putInt("balanceVersion",2).apply()
+        }
         val n=pref.getInt("n",3).coerceIn(0,40)
         if(pref.contains("n")) repeat(n){i->coins.add(Coin(pref.getFloat("x$i",190f),pref.getFloat("y$i",300f),pref.getFloat("vx$i",1f),pref.getFloat("vy$i",0f),pref.getInt("t$i",1)))}
         else repeat(3){spawn()}
@@ -49,7 +57,7 @@ private class FactoryView(a:Activity):View(a) {
         invalidate()
     }
     fun save() {
-        val e=pref.edit().putFloat("cash",cash.toFloat()).putInt("gems",gems).putInt("level",level).putFloat("progress",progress.toFloat()).putInt("pads",padCount).putFloat("padPrice",padPrice.toFloat()).putFloat("coinPrice",coinPrice.toFloat()).putInt("auto",auto).putLong("time",System.currentTimeMillis()).putInt("n",coins.size.coerceAtMost(40))
+        val e=pref.edit().putFloat("cash",cash.toFloat()).putInt("gems",gems).putInt("level",level).putFloat("progress",progress.toFloat()).putInt("pads",padCount).putFloat("padPrice",padPrice.toFloat()).putFloat("coinPrice",coinPrice.toFloat()).putFloat("mergePrice",mergePrice.toFloat()).putInt("auto",auto).putLong("time",System.currentTimeMillis()).putInt("n",coins.size.coerceAtMost(40))
         upgrades.forEachIndexed{i,v->e.putInt("u$i",v)}
         coins.take(40).forEachIndexed{i,c->e.putFloat("x$i",c.x).putFloat("y$i",c.y).putFloat("vx$i",c.vx).putFloat("vy$i",c.vy).putInt("t$i",c.tier)}
         e.apply()
@@ -68,8 +76,8 @@ private class FactoryView(a:Activity):View(a) {
         }
         coins.add(Coin(x,y,(Math.random().toFloat()-.5f)*1.2f,0f,t))
     }
-    private fun goal()=120.0+level*75
-    private fun earn(c:Coin){val v=c.tier*c.tier*(1+upgrades[0]*.35+upgrades[2]*.5)*(1+upgrades[3]*.25);cash+=v*.18;progress+=v*.12;if(progress>=goal()){level++;progress=0.0;gems+=3+level/3;repeat(upgrades[4]){spawn()}}}
+    private fun goal()=12000.0+level*8000
+    private fun earn(c:Coin){val v=.6*2.5.pow((c.tier-1).coerceAtLeast(0))*(1+upgrades[0]*.12+upgrades[2]*.18)*(1+upgrades[3]*.12);cash+=v;progress+=max(1.0,v*.25);if(progress>=goal()){level++;progress=0.0;gems+=3+level/3;repeat(upgrades[4]){spawn()}}}
     private fun physics(){
         coins.forEach{c->c.wait=(c.wait-1).coerceAtLeast(0);c.vy+=.19f;c.x+=c.vx;c.y+=c.vy
             if(c.x<55){c.x=55f;c.vx=abs(c.vx)*.8f;hit(c)};if(c.x>345){c.x=345f;c.vx=-abs(c.vx)*.8f;hit(c)}
@@ -131,7 +139,7 @@ private class FactoryView(a:Activity):View(a) {
         val by=heightU-158
         button(c,18f,by,"ПЛАТФОРМА","$"+fmt(padPrice),Color.rgb(24,111,143))
         button(c,144f,by,"МОНЕТА","$"+fmt(coinPrice),Color.rgb(145,91,30))
-        button(c,270f,by,"СЛИЯНИЕ","Одинаковые",Color.rgb(105,65,151))
+        button(c,270f,by,"СЛИЯНИЕ","$"+fmt(mergePrice),Color.rgb(105,65,151))
         button(c,18f,heightU-82,"УЛУЧШЕНИЯ","Дерево навыков",Color.rgb(29,61,93))
         button(c,208f,heightU-82,"МАГАЗИН","◆ Кристаллы",Color.rgb(77,53,105))
         if(overlay=="upgrades")drawUpgrade(c);if(overlay=="shop")drawShop(c)
@@ -169,26 +177,28 @@ private class FactoryView(a:Activity):View(a) {
         invalidate();return true
     }
     private fun merge(){
-        if (coins.size < 2) return
-        var first = -1
-        var second = -1
-        for (i in coins.indices) {
-            for (j in i + 1 until coins.size) {
-                if (coins[i].tier == coins[j].tier) {
-                    first = i
-                    second = j
+        if(cash<mergePrice || coins.size<2)return
+        var first=-1
+        var second=-1
+        for(i in coins.indices){
+            for(j in i+1 until coins.size){
+                if(coins[i].tier==coins[j].tier && coins[i].tier<5){
+                    first=i
+                    second=j
                     break
                 }
             }
-            if (first >= 0) break
+            if(first>=0)break
         }
-        if (first < 0 || second < 0) return
-        val a = coins[first]
-        val b = coins.removeAt(second)
-        a.x = (a.x + b.x) / 2f
-        a.y = (a.y + b.y) / 2f
-        a.tier = (a.tier + 1).coerceAtMost(5)
-        a.vy = -4f
+        if(first<0 || second<0)return
+        cash-=mergePrice
+        mergePrice*=1.15
+        val a=coins[first]
+        val b=coins.removeAt(second)
+        a.x=(a.x+b.x)/2f
+        a.y=(a.y+b.y)/2f
+        a.tier=(a.tier+1).coerceAtMost(5)
+        a.vy=-4f
     }
     private fun fmt(v:Double)=if(v>=1000)String.format("%.1fk",v/1000) else String.format("%.0f",v)
 }
